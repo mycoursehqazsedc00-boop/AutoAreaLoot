@@ -25,7 +25,8 @@ AutoAreaLoot automatically loots nearby corpses when it is safe to do so. It is 
 - Shows the newest 500 loot events first with timestamps when rows are uncombined; keeps full-session combined item and money totals independently of that display limit
 - Item tooltips on hover; the loot log is resizable and remembers its size and position; it can open automatically on login or `/reload`
 - Automatically uses a built-in pfUI theme when pfUI is loaded
-- Movable on-screen toggle button (`AAL: ON` / `AAL: OFF`) with status tooltip, Left-Click toggle, Right-Click settings, and Shift-Click loot log (can be hidden via the settings menu or `/aal button`)
+- Movable on-screen toggle button (`AAL: ON` / `AAL: OFF`) with live nearby-lootable & free-bag-slot tooltip, Left-Click toggle, Right-Click settings, and Shift-Click loot log (can be hidden via the settings menu or `/aal button`)
+- Skips empty `LootAllCorpses()` scans when `C_Loot.GetNearbyLootableUnits()` reports 0 lootable corpses in range, and emits a throttled bags-full warning via `C_Container.CalculateTotalNumberOfFreeBagSlots()`
 - Optional Key Binding (`Toggle Auto-Loot` under `AutoAreaLoot` in Key Bindings)
 - `/aal debug` opens a bounded, copyable diagnostic trace without flooding chat
 
@@ -68,7 +69,7 @@ Change it with `/aal speed safe|normal|fast` or the **Speed** button in the sett
 
 | Client mod | Required? | Used for |
 |---|---|---|
-| [ClassicAPI](https://github.com/brues-code/ClassicAPI) (v1.12.7) | **Required** | `C_Loot.LootAllCorpses`, `C_Loot.IsScanInProgress`, `C_Loot.GetLastScanResults`, the `LOOT_SCAN_COMPLETED` event, `C_Timer.After`, `C_EventUtils.IsEventValid`, `UnitPosition`, `UnitDistanceSquared`, `GetUnitSpeed`, `UnitCastingInfo` / `UnitChannelInfo`, and its Lua 5.1 syntax / `string.match` support. The addon prints a chat message if `C_Loot.LootAllCorpses` is missing. |
+| [ClassicAPI](https://github.com/brues-code/ClassicAPI) (v1.25.2) | **Required** | `C_Loot.LootAllCorpses`, `C_Loot.IsScanInProgress`, `C_Loot.GetLastScanResults`, `C_Loot.GetNearbyLootableUnits`, `C_Container.CalculateTotalNumberOfFreeBagSlots`, the `LOOT_SCAN_COMPLETED` event, `C_Timer.After`, `C_EventUtils.IsEventValid`, `UnitPosition`, `UnitDistanceSquared`, `GetUnitSpeed`, `UnitCastingInfo` / `UnitChannelInfo`, and its Lua 5.1 syntax / `string.match` support. The addon prints a chat message if `C_Loot.LootAllCorpses` is missing. |
 | [Nampower](https://github.com/brues-code/nampower) | Optional, recommended | `UNIT_DIED` event for reliable, range-filtered death detection. Without it the addon falls back to `CHAT_MSG_COMBAT_HOSTILE_DEATH` and tells you so. |
 
 SuperWoW, UnitXP_SP3, VanillaHelpers and WeirdUtils are not used.

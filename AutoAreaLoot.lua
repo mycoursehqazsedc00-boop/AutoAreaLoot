@@ -121,6 +121,7 @@ local state = {
     moneyBaseline = nil,
     lootMoney = 0,
     lootHighlightSerial = 0,
+    lastBagsFullWarnAt = 0,
     debugEnabled = false,
     debugLines = {},
     debugDirty = false,
@@ -1688,6 +1689,26 @@ local function IsLootScanInProgress()
     return ok and inProgress and true or false
 end
 
+local function GetFreeBagSlots()
+    if C_Container and type(C_Container.CalculateTotalNumberOfFreeBagSlots) == "function" then
+        local ok, free = pcall(C_Container.CalculateTotalNumberOfFreeBagSlots)
+        if ok and type(free) == "number" then
+            return free
+        end
+    end
+    return nil
+end
+
+local function GetNearbyLootableCount()
+    if C_Loot and type(C_Loot.GetNearbyLootableUnits) == "function" then
+        local ok, units = pcall(C_Loot.GetNearbyLootableUnits)
+        if ok and type(units) == "table" then
+            return table.getn(units)
+        end
+    end
+    return nil
+end
+
 local CompleteActiveLootWalk
 local ScheduleLootRequest
 
@@ -1848,6 +1869,23 @@ local function LootNearbyCorpses(source)
             .. " seconds for corpse state to settle")
         ScheduleLootRequest(settleDelay, source)
         return false
+    end
+
+    local nearbyCount = GetNearbyLootableCount()
+    if nearbyCount == 0 then
+        state.pendingLootReason = nil
+        DebugLog("Loot request skipped: 0 nearby lootable units; source=" .. source)
+        return false
+    end
+
+    local freeSlots = GetFreeBagSlots()
+    if freeSlots == 0 then
+        local now = type(GetTime) == "function" and GetTime() or 0
+        if now - (state.lastBagsFullWarnAt or 0) >= 30 then
+            state.lastBagsFullWarnAt = now
+            DEFAULT_CHAT_FRAME:AddMessage(
+                "AutoAreaLoot: bags are full (0 free slots); only coin/stackable loot can be picked up.")
+        end
     end
 
     state.pendingLootReason = nil
@@ -2345,6 +2383,23 @@ local function PopulateToggleButtonTooltip(owner)
     end
     GameTooltip:AddDoubleLine("Speed:", tostring(AutoAreaLootDB.lootSpeed or "normal"),
         0.70, 0.74, 0.78, 0.902, 0.929, 0.953)
+    local nearbyCount = GetNearbyLootableCount()
+    if nearbyCount ~= nil then
+        GameTooltip:AddDoubleLine("Nearby lootable:", tostring(nearbyCount),
+            0.70, 0.74, 0.78,
+            nearbyCount > 0 and 0.24 or 0.70,
+            nearbyCount > 0 and 0.85 or 0.74,
+            nearbyCount > 0 and 0.42 or 0.78)
+    end
+    local freeSlots = GetFreeBagSlots()
+    if freeSlots ~= nil then
+        GameTooltip:AddDoubleLine("Free bag slots:",
+            freeSlots == 0 and "0 (FULL)" or tostring(freeSlots),
+            0.70, 0.74, 0.78,
+            freeSlots == 0 and 0.85 or 0.902,
+            freeSlots == 0 and 0.30 or 0.929,
+            freeSlots == 0 and 0.30 or 0.953)
+    end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("Left-Click: Toggle On/Off", 0.65, 0.80, 1.00)
     GameTooltip:AddLine("Right-Click: Settings", 0.65, 0.80, 1.00)
@@ -2903,6 +2958,12 @@ SlashCmdList["AUTOAREA_LOOT"] = function(message)
             .. "; Nampower death events: "
             .. (IsEventAvailable("UNIT_DIED") and "yes" or "no (combat-text fallback)")
             .. ".")
+        local freeSlots = GetFreeBagSlots()
+        local nearbyCount = GetNearbyLootableCount()
+        if freeSlots ~= nil or nearbyCount ~= nil then
+            Say("Free bag slots: " .. tostring(freeSlots or "n/a")
+                .. "; nearby lootable: " .. tostring(nearbyCount or "n/a") .. ".")
+        end
     elseif command == "speed" then
         Say("loot speed is " .. (AutoAreaLootDB.lootSpeed or "normal")
             .. " (safe | normal | fast). Use /aal speed <name>.")
